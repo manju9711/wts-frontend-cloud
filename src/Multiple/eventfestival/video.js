@@ -216,6 +216,7 @@ import React, { useEffect, useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { get } from "../../service/apiservice";
+import { getMediaUrl } from "../../common/cloudinary";
 
 const Video = () => {
   const { t, i18n } = useTranslation();
@@ -312,9 +313,11 @@ const Video = () => {
             >
               <source
                 src={
-                  eventsData.video[0]?.startsWith("blob")
+                  typeof eventsData.video[0] === 'string' && eventsData.video[0].startsWith('http')
                     ? eventsData.video[0]
-                    : `${process.env.REACT_APP_API_URL}/public/${eventsData.video[0]}`
+                    : (eventsData.video[0]?.filePath
+                        ? (eventsData.video[0].filePath.startsWith('http') ? eventsData.video[0].filePath : getMediaUrl(eventsData.video[0].filePath))
+                        : getMediaUrl(eventsData.video[0]))
                 }
               />
               Your browser does not support the video tag.

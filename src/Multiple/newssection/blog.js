@@ -62,12 +62,14 @@ const Blog = () => {
                 <div key={post.id} className="mb-8 w-full max-w-xl h-auto mx-auto">
                   <h2 className="text-2xl font-semibold mb-2">{i18n.language === 'TA' ? post.title_ta:post.title_en}</h2>
                   <div className="mb-6">
-                    <img
-                      src={post.image.startsWith('http') ? post.image : `${process.env.REACT_APP_API_URL}/public/${post.image}`} 
-                      alt={post.title_ta}
-                      className="w-full max-w-xl h-auto rounded mx-auto"
-                      style={{ maxHeight: '300px', objectFit: 'cover' }}
-                    />
+                    {post.image ? (
+                      <img
+                        src={post.image.startsWith('http') ? post.image : `${process.env.REACT_APP_API_URL}/public/${post.image}`}
+                        alt={post.title_ta}
+                        className="w-full max-w-xl h-auto rounded mx-auto"
+                        style={{ maxHeight: '300px', objectFit: 'cover' }}
+                      />
+                    ) : null}
                   </div>
                   <p className="text-sm mt-8 text-start leading-[1.8rem] news-content:text-2xl">
                     {/* {post.description_ta.substring(0, 160)}... */}

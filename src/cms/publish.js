@@ -24,6 +24,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
+import { uploadToCloudinary, getMediaUrl } from '../common/cloudinary';
 
 const Publish = () => {
     const [data, setData] = useState([]);
@@ -31,7 +32,9 @@ const Publish = () => {
         title_en: '',
         title_ta: '',
         file: null,
+        fileUrl: '',
         image: null,
+        imageUrl: '',
         isDisabled: false,
     });
     const [editId, setEditId] = useState(null);
@@ -69,7 +72,9 @@ const Publish = () => {
             title_en: item.title_en,
             title_ta: item.title_ta,
             file: item.file || null,
+            fileUrl: item.file && typeof item.file === 'string' && item.file.startsWith('http') ? item.file : '',
             image: item.image || null,
+            imageUrl: item.image && typeof item.image === 'string' && item.image.startsWith('http') ? item.image : '',
             isDisabled: item.isDisabled,
         });
         setEditId(item.id);
@@ -140,22 +145,34 @@ const Publish = () => {
 
     const handleFormSubmit = async (e) => {
         e.preventDefault();
-        const formData = new FormData();
-        formData.append('title_en', form.title_en);
-        formData.append('title_ta', form.title_ta);
-        formData.append('isDisabled', form.isDisabled);
-        if (form.file instanceof File) {
-            formData.append('file', form.file);
-        }
-        if (form.image instanceof File) {  // Check if image is a file and append it
-            formData.append('image', form.image);
-        }
-
         try {
+            let imageUrl = form.image;
+            let fileUrl = form.file;
+
+            if (form.image instanceof File) {
+                imageUrl = await uploadToCloudinary(form.image, 'image', 'world-tamil-siragam/publish');
+            } else if (form.imageUrl && form.imageUrl.trim()) {
+                imageUrl = form.imageUrl.trim();
+            }
+            if (form.file instanceof File) {
+                const resourceType = form.file.type && form.file.type.startsWith('image/') ? 'image'
+                    : form.file.type && form.file.type.startsWith('video/') ? 'video'
+                    : 'raw';
+                fileUrl = await uploadToCloudinary(form.file, resourceType, 'world-tamil-siragam/publish');
+            } else if (form.fileUrl && form.fileUrl.trim()) {
+                fileUrl = form.fileUrl.trim();
+            }
+
+            const requestData = {
+                title_en: form.title_en,
+                title_ta: form.title_ta,
+                isDisabled: form.isDisabled,
+                file: typeof fileUrl === 'string' ? fileUrl : null,
+                image: typeof imageUrl === 'string' ? imageUrl : null
+            };
+
             if (editId) {
-                const response = await axios.put(`${process.env.REACT_APP_API_URL}/api/publish/publish/${editId}`, formData, {
-                    headers: { 'Content-Type': 'multipart/form-data' }
-                });
+                const response = await axios.put(`${process.env.REACT_APP_API_URL}/api/publish/publish/${editId}`, requestData);
 
                 if (response.data.status === "success") {
                     fetchData();
@@ -167,9 +184,7 @@ const Publish = () => {
                     setMessageType('error');
                 }
             } else {
-                const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/publish/publish`, formData, {
-                    headers: { 'Content-Type': 'multipart/form-data' }
-                });
+                const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/publish/publish`, requestData);
 
                 if (response.data.status === "success") {
                     fetchData();
@@ -184,7 +199,9 @@ const Publish = () => {
                 title_en: '',
                 title_ta: '',
                 file: null,
+                fileUrl: '',
                 image: null,
+                imageUrl: '',
                 isDisabled: false
             });
             setIsFormVisible(false);
@@ -202,7 +219,9 @@ const Publish = () => {
             title_en: '',
             title_ta: '',
             file: null,
+            fileUrl: '',
             image: null,
+            imageUrl: '',
             isDisabled: false
         });
         setEditId(null);
@@ -281,19 +300,21 @@ const Publish = () => {
                             <img
                                 src={form.image instanceof File
                                 ? URL.createObjectURL(form.image)
-                                : `${process.env.REACT_APP_API_URL}/public/${form.image}`
+                                : getMediaUrl(form.image)
                              }
                                 alt="Publish Image"
                                 style={{ width: '150px', height: 'auto' }}
                              />
                             </Box>
                         )}
-                        <input
-                            type="file"
-                            name="image"
-                            accept=".jpeg,.jpg,.png,.gif"
+                        <TextField
+                            label="Image URL (paste link)"
+                            name="imageUrl"
+                            value={form.imageUrl}
                             onChange={handleInputChange}
-                            style={{ marginTop: '16px' }}
+                            fullWidth
+                            margin="normal"
+                            placeholder="https://..."
                         />
                         <br/>
                         {form.file && (
@@ -302,7 +323,7 @@ const Publish = () => {
                                     <img
                                         src={form.file instanceof File
                                             ? URL.createObjectURL(form.file)
-                                            : `${process.env.REACT_APP_API_URL}/public/${form.file}`
+                                            : getMediaUrl(form.file)
                                         }
                                         alt="Invitation"
                                         style={{ width: '150px', height: 'auto' }}
@@ -314,7 +335,7 @@ const Publish = () => {
                                             onClick={() => window.open(
                                                 form.file instanceof File
                                                     ? URL.createObjectURL(form.file)
-                                                    : `${process.env.REACT_APP_API_URL}/public/${form.file}`,
+                                                    : getMediaUrl(form.file),
                                                 '_blank',
                                                 'noopener,noreferrer'
                                             )}
@@ -326,12 +347,14 @@ const Publish = () => {
                                 )}
                             </Box>
                         )}
-                        <input
-                            type="file"
-                            name="file"
-                            accept=".jpeg,.jpg,.png,.gif,.pdf,.doc,.docx,.mp4,.mov,.wmv,.avi"
+                        <TextField
+                            label="File/PDF/Video URL (paste link)"
+                            name="fileUrl"
+                            value={form.fileUrl}
                             onChange={handleInputChange}
-                            style={{ marginTop: '16px' }}
+                            fullWidth
+                            margin="normal"
+                            placeholder="https://..."
                         />
                         <Box sx={{ mt: 2 }}>
                             <Button type="submit" variant="contained" color="primary">

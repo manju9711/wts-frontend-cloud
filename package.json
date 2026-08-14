@@ -2,7 +2,7 @@
   "name": "worldtamilsiragam",
   "version": "0.1.0",
   "private": true,
-  "proxy": "http://node207928-dbserver1.in1.cobracloudservers.com/",
+  "proxy": "http://localhost:3000/",
   "dependencies": {
     "@ckeditor/ckeditor5-build-classic": "^42.0.2",
     "@ckeditor/ckeditor5-react": "^8.0.0",

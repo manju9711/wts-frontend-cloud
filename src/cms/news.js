@@ -26,6 +26,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import ClassicEditor from '@ckeditor/ckeditor5-build-classic';
 import DOMPurify from 'dompurify';
+import { uploadToCloudinary, getMediaUrl } from '../common/cloudinary';
 
 const News = () => {
     const [data, setData] = useState([]);
@@ -35,7 +36,8 @@ const News = () => {
         description_en: '',
         description_ta: '',
         isDisabled: false,
-        image: null
+        image: null,
+        imageUrl: ''
     });
     const [editId, setEditId] = useState(null);
     const [isFormVisible, setIsFormVisible] = useState(false);
@@ -75,6 +77,7 @@ const News = () => {
             description_ta: item.description_ta,
             isDisabled: item.isDisabled,
             image: item.image || null,
+            imageUrl: item.image && typeof item.image === 'string' && item.image.startsWith('http') ? item.image : '',
         });
         setEditId(item.id);
         setIsFormVisible(true);
@@ -144,21 +147,26 @@ const News = () => {
 
     const handleFormSubmit = async (e) => {
         e.preventDefault();
-        const formData = new FormData();
-        formData.append('title_en', form.title_en);
-        formData.append('title_ta', form.title_ta);
-        formData.append('description_en', form.description_en);
-        formData.append('description_ta', form.description_ta);
-        formData.append('isDisabled', form.isDisabled);
-        if (form.image instanceof File) {
-            formData.append('image', form.image);
-        }
-
         try {
+            let imageUrl = form.image;
+
+            if (form.image instanceof File) {
+                imageUrl = await uploadToCloudinary(form.image, 'image', 'world-tamil-siragam/news');
+            } else if (form.imageUrl && form.imageUrl.trim()) {
+                imageUrl = form.imageUrl.trim();
+            }
+
+            const requestData = {
+                title_en: form.title_en,
+                title_ta: form.title_ta,
+                description_en: form.description_en,
+                description_ta: form.description_ta,
+                isDisabled: form.isDisabled,
+                image: typeof imageUrl === 'string' ? imageUrl : null
+            };
+
             if (editId) {
-                const response = await axios.put(`${process.env.REACT_APP_API_URL}/api/news/news/${editId}`, formData, {
-                    headers: { 'Content-Type': 'multipart/form-data' }
-                });
+                const response = await axios.put(`${process.env.REACT_APP_API_URL}/api/news/news/${editId}`, requestData);
 
                 if (response.data.status === "success") {
                     fetchData();
@@ -170,9 +178,7 @@ const News = () => {
                     setMessageType('error');
                 }
             } else {
-                const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/news/news`, formData, {
-                    headers: { 'Content-Type': 'multipart/form-data' }
-                });
+                const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/news/news`, requestData);
 
                 if (response.data.status === "success") {
                     fetchData();
@@ -189,7 +195,8 @@ const News = () => {
                 description_en: '',
                 description_ta: '',
                 isDisabled: false,
-                image: null
+                image: null,
+                imageUrl: ''
             });
             setIsFormVisible(false);
             setOpenSnackbar(true);
@@ -208,7 +215,8 @@ const News = () => {
             description_en: '',
             description_ta: '',
             isDisabled: false,
-            image: null
+            image: null,
+            imageUrl: ''
         });
         setEditId(null);
         setIsFormVisible(true);
@@ -326,16 +334,18 @@ const News = () => {
                                 {form.image instanceof File ? (
                                     <img src={URL.createObjectURL(form.image)} alt="News" style={{ width: '150px', height: 'auto' }} />
                                 ) : (
-                                    <img src={`${process.env.REACT_APP_API_URL}/public/${form.image}`} alt="News" style={{ width: '150px', height: 'auto' }} />
+                                    <img src={getMediaUrl(form.image)} alt="News" style={{ width: '150px', height: 'auto' }} />
                                 )}
                             </Box>
                         )}
-                        <input
-                            type="file"
-                            name="image"
-                            accept="image/*"
+                        <TextField
+                            label="Image URL (paste link)"
+                            name="imageUrl"
+                            value={form.imageUrl}
                             onChange={handleInputChange}
-                            style={{ marginTop: '16px' }}
+                            fullWidth
+                            margin="normal"
+                            placeholder="https://..."
                         />
                         <Box sx={{ mt: 2 }}>
                             <Button type="submit" variant="contained" color="primary">

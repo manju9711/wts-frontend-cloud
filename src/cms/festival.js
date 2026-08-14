@@ -27,6 +27,16 @@ import Grid from '@mui/material/Grid';
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import ClassicEditor from '@ckeditor/ckeditor5-build-classic';
 import DOMPurify from 'dompurify';
+import { uploadToCloudinary } from '../common/cloudinary';
+
+const resolveMediaPath = (filePath) => {
+    if (!filePath) return '';
+    if (filePath.startsWith('blob')) return filePath;
+    if (filePath.startsWith('http')) return filePath;
+    if (filePath.startsWith('public/')) return `${process.env.REACT_APP_API_URL}/${filePath}`;
+    if (filePath.startsWith('uploads/')) return `${process.env.REACT_APP_API_URL}/public/${filePath.replace(/^uploads\//, '')}`;
+    return `${process.env.REACT_APP_API_URL}/public/${filePath}`;
+};
 
 const Festival = () => {
     const [data, setData] = useState([]);
@@ -39,6 +49,7 @@ const Festival = () => {
         date_ta: '',
         isDisabled: false,
         image: null,
+        imageUrl: '',
         video: [],
         gallery_images: [],
         heading_en: '',
@@ -69,6 +80,7 @@ const Festival = () => {
     const [openSnackbar, setOpenSnackbar] = useState(false);
     const [openDialog, setOpenDialog] = useState(false);
     const [deleteId, setDeleteId] = useState(null);
+    const [mediaUrlInput, setMediaUrlInput] = useState({ gallery_images: '', video: '' });
 
     useEffect(() => {
         fetchData();
@@ -106,6 +118,7 @@ const Festival = () => {
         ? { filePath: item.image }
         : item.image
     : null,
+            imageUrl: item.image && typeof item.image === 'string' && item.image.startsWith('http') ? item.image : '',
 
            
         video: Array.isArray(item.video)
@@ -116,6 +129,7 @@ const Festival = () => {
                 ? `public/${file}`
                 : (file.filePath || file.path || ""),
         file: null,
+        isExisting: true,
     }))
     : [],
 
@@ -127,6 +141,7 @@ gallery_images: Array.isArray(item.gallery_images)
                 ? `public/${file}`
                 : (file.filePath || file.path || ""),
         file: null,
+        isExisting: true,
     }))
     : [],
   
@@ -252,42 +267,6 @@ gallery_images: Array.isArray(item.gallery_images)
         }));
     };
 
-    const handleImageChange = (e, index = null) => {
-        const { name, files } = e.target;
-
-        if (files.length === 0) return;
-
-        const newFileData = Array.from(files).map(file => ({
-            id: `${name}-${Date.now()}`,  // Generate an ID if necessary
-            file: file,  // Actual file object
-            fileName: file.name,
-            fileType: file.type,
-            filePath: URL.createObjectURL(file), // Local preview URL
-            fileSize: file.size
-        }));
-
-        setForm(prevForm => {
-            if (name === 'gallery_images') {
-                if (index !== null) {
-                    // Update an existing gallery image at the specified index
-                    const updatedGalleryImages = [...prevForm.gallery_images];
-                    updatedGalleryImages[index] = newFileData[0];
-                    return { ...prevForm, gallery_images: updatedGalleryImages };
-                } else {
-                    // Combine existing images with new images
-                    return { ...prevForm, gallery_images: [...prevForm.gallery_images, ...newFileData] };
-                }
-            } else if (name === 'image') {
-                // Replace the main image with a new one
-                return { ...prevForm, image: newFileData[0] };
-            } else if (name === 'video') {
-                // Combine existing videos with new videos
-                return { ...prevForm, video: [...prevForm.video, ...newFileData] };
-            }
-            return prevForm;
-        });
-    };
-
     const handleFileRemove = (name, index) => {
         setForm(prevForm => {
             if (name === 'gallery_images') {
@@ -305,71 +284,102 @@ gallery_images: Array.isArray(item.gallery_images)
         });
     };
 
+    const handleAddMediaUrl = (name) => {
+        const url = (name === 'gallery_images' ? mediaUrlInput.gallery_images : mediaUrlInput.video)?.trim();
+        if (!url) return;
+        const newItem = { id: url, filePath: url, file: null, isNew: true };
+        setForm(prevForm => ({
+            ...prevForm,
+            [name]: name === 'gallery_images'
+                ? [...prevForm.gallery_images, newItem]
+                : [...prevForm.video, newItem]
+        }));
+    };
+
 
     const handleFormSubmit = async (e) => {
         e.preventDefault();
-        const formData = new FormData();
-
-        // Append form text fields
-        formData.append('title_en', form.title_en);
-        formData.append('title_ta', form.title_ta);
-        formData.append('description_en', form.description_en);
-        formData.append('description_ta', form.description_ta);
-        formData.append('date_en', form.date_en ? new Date(form.date_en).toISOString().split('T')[0] : '');
-        formData.append('date_ta', form.date_ta ? new Date(form.date_ta).toISOString().split('T')[0] : '');
-        formData.append('isDisabled', form.isDisabled);
-        formData.append('heading_en', form.heading_en);
-        formData.append('heading_ta', form.heading_ta);
-        formData.append('subHeading_en', form.subHeading_en);
-        formData.append('subHeading_ta', form.subHeading_ta);
-        formData.append('specialChairman_en', form.specialChairman_en);
-        formData.append('specialChairman_ta', form.specialChairman_ta);
-        formData.append('specialChairmanName_en', form.specialChairmanName_en);
-        formData.append('specialChairmanName_ta', form.specialChairmanName_ta);
-        formData.append('minister_en', form.minister_en);
-        formData.append('minister_ta', form.minister_ta);
-        formData.append('chairman_en', form.chairman_en);
-        formData.append('chairman_ta', form.chairman_ta);
-        formData.append('chairmanName_en', form.chairmanName_en);
-        formData.append('chairmanName_ta', form.chairmanName_ta);
-        formData.append('generalSecretary_en', form.generalSecretary_en);
-        formData.append('generalSecretary_ta', form.generalSecretary_ta);
-        formData.append('generalSecretaryName_en', form.generalSecretaryName_en);
-        formData.append('generalSecretaryName_ta', form.generalSecretaryName_ta);
-
-        // Handle existing and new images
-        const existingImages = form.gallery_images.filter(file => !(file.file instanceof File));
-        const newImages = form.gallery_images.filter(file => file.file instanceof File);
-
-        formData.append('existingImages', JSON.stringify(existingImages.map(file => file.id)));
-        newImages.forEach(fileData => {
-            formData.append('gallery_images', fileData.file);
-        });
-
-        // Handle existing and new videos
-        const existingVideos = form.video.filter(file => !(file.file instanceof File));
-        const newVideos = form.video.filter(file => file.file instanceof File);
-
-        formData.append('existingVideos', JSON.stringify(existingVideos.map(file => file.id)));
-        newVideos.forEach(fileData => {
-            formData.append('video', fileData.file);
-        });
-
-        // Handle the main image separately
-        if (form.image && form.image.file instanceof File) {
-            formData.append('image', form.image.file);
-        }
 
         try {
+            let imageUrl = null;
+            if (form.image && form.image.file instanceof File) {
+                imageUrl = await uploadToCloudinary(form.image.file, 'image', 'world-tamil-siragam/festival');
+            } else if (form.imageUrl && form.imageUrl.trim()) {
+                imageUrl = form.imageUrl.trim();
+            } else if (form.image && typeof form.image === 'object' && form.image.filePath && !form.image.filePath.startsWith('blob')) {
+                imageUrl = form.image.filePath;
+            }
+
+            // Existing vs new gallery images
+            const existingImages = form.gallery_images
+                .filter(file => file.isExisting)
+                .map(file => file.id);
+
+            const newImageFiles = form.gallery_images.filter(file => file.file instanceof File);
+            const newImageUrls = [];
+            for (const fileData of newImageFiles) {
+                const url = await uploadToCloudinary(fileData.file, 'image', 'world-tamil-siragam/festival');
+                newImageUrls.push(url);
+            }
+
+            const pastedImageUrls = form.gallery_images
+                .filter(file => file.isNew)
+                .map(file => file.id);
+
+            // Existing vs new videos
+            const existingVideos = form.video
+                .filter(file => file.isExisting)
+                .map(file => file.id);
+
+            const newVideoFiles = form.video.filter(file => file.file instanceof File);
+            const newVideoUrls = [];
+            for (const fileData of newVideoFiles) {
+                const url = await uploadToCloudinary(fileData.file, 'video', 'world-tamil-siragam/festival');
+                newVideoUrls.push(url);
+            }
+
+            const pastedVideoUrls = form.video
+                .filter(file => file.isNew)
+                .map(file => file.id);
+
+            const requestData = {
+                title_en: form.title_en,
+                title_ta: form.title_ta,
+                description_en: form.description_en,
+                description_ta: form.description_ta,
+                date_en: form.date_en ? new Date(form.date_en).toISOString().split('T')[0] : '',
+                date_ta: form.date_ta ? new Date(form.date_ta).toISOString().split('T')[0] : '',
+                isDisabled: form.isDisabled,
+                heading_en: form.heading_en,
+                heading_ta: form.heading_ta,
+                subHeading_en: form.subHeading_en,
+                subHeading_ta: form.subHeading_ta,
+                specialChairman_en: form.specialChairman_en,
+                specialChairman_ta: form.specialChairman_ta,
+                specialChairmanName_en: form.specialChairmanName_en,
+                specialChairmanName_ta: form.specialChairmanName_ta,
+                minister_en: form.minister_en,
+                minister_ta: form.minister_ta,
+                chairman_en: form.chairman_en,
+                chairman_ta: form.chairman_ta,
+                chairmanName_en: form.chairmanName_en,
+                chairmanName_ta: form.chairmanName_ta,
+                generalSecretary_en: form.generalSecretary_en,
+                generalSecretary_ta: form.generalSecretary_ta,
+                generalSecretaryName_en: form.generalSecretaryName_en,
+                generalSecretaryName_ta: form.generalSecretaryName_ta,
+                image: imageUrl,
+                existingImages: JSON.stringify(existingImages),
+                gallery_images: [...newImageUrls, ...pastedImageUrls],
+                existingVideos: JSON.stringify(existingVideos),
+                video: [...newVideoUrls, ...pastedVideoUrls]
+            };
+
             let response;
             if (editId) {
-                response = await axios.put(`${process.env.REACT_APP_API_URL}/api/festival/festival/${editId}`, formData, {
-                    headers: { 'Content-Type': 'multipart/form-data' }
-                });
+                response = await axios.put(`${process.env.REACT_APP_API_URL}/api/festival/festival/${editId}`, requestData);
             } else {
-                response = await axios.post(`${process.env.REACT_APP_API_URL}/api/festival/festival`, formData, {
-                    headers: { 'Content-Type': 'multipart/form-data' }
-                });
+                response = await axios.post(`${process.env.REACT_APP_API_URL}/api/festival/festival`, requestData);
             }
 
             if (response.data.status === "success") {
@@ -402,6 +412,7 @@ gallery_images: Array.isArray(item.gallery_images)
             date_ta: '',
             isDisabled: false,
             image: null,
+            imageUrl: '',
             video: [],
             gallery_images: [],
             heading_en: '',
@@ -437,6 +448,7 @@ gallery_images: Array.isArray(item.gallery_images)
             date_ta: '',
             isDisabled: false,
             image: null,
+            imageUrl: '',
             video: [],
             gallery_images: [],
             heading_en: '',
@@ -595,11 +607,7 @@ gallery_images: Array.isArray(item.gallery_images)
 {form.image && (
     <Box mt={2}>
         <img
-            src={
-                typeof form.image === 'object' && form.image?.filePath?.startsWith?.('blob')
-                    ? form.image.filePath
-                    : `${process.env.REACT_APP_API_URL}/${form.image?.filePath || form.image}`
-            }
+            src={resolveMediaPath(form.image?.filePath || form.image)}
             alt="Festival"
             style={{ width: '150px', height: 'auto' }}
         />
@@ -607,14 +615,15 @@ gallery_images: Array.isArray(item.gallery_images)
 )}
 
 
-                        <label>Image: </label>
-                        <input
-                            type="file"
-                            name="image"
-                            accept="image/*"
-                            onChange={handleImageChange}
-                            style={{ marginTop: '16px' }}
-                        /><br />
+                        <TextField
+                            label="Image URL (paste link)"
+                            name="imageUrl"
+                            value={form.imageUrl}
+                            onChange={handleInputChange}
+                            fullWidth
+                            margin="normal"
+                            placeholder="https://..."
+                        />
 
                         {/* Display Gallery Images in Grid */}
                         <Grid container spacing={2} mt={2}>
@@ -629,7 +638,7 @@ gallery_images: Array.isArray(item.gallery_images)
                                         className="group"
                                     >
                                         <img
-                                            src={fileData.filePath.startsWith('blob') ? fileData.filePath : `${process.env.REACT_APP_API_URL}/${fileData.filePath}`}
+                                            src={resolveMediaPath(fileData.filePath)}
                                             alt={`Gallery`}
                                             style={{
                                                 position: 'absolute',
@@ -639,21 +648,6 @@ gallery_images: Array.isArray(item.gallery_images)
                                                 height: '80%',
                                                 // objectFit: 'cover', // Ensures the image covers the entire container
                                                 borderRadius: 'inherit', // Inherit the border-radius from the container
-                                            }}
-                                        />
-                                        <input
-                                            type="file"
-                                            name="gallery_images"
-                                            accept="image/*"
-                                            onChange={(e) => handleImageChange(e, index, fileData.id)}
-                                            style={{
-                                                position: 'absolute',
-                                                top: 0,
-                                                left: 0,
-                                                width: '100%',
-                                                height: '100%',
-                                                opacity: 0,
-                                                cursor: 'pointer'
                                             }}
                                         />
                                         <Button
@@ -675,15 +669,18 @@ gallery_images: Array.isArray(item.gallery_images)
                         </Grid>
 
 
-                        <label>Add More Gallery Images: </label>
-                        <input
-                            type="file"
-                            name="gallery_images"
-                            accept="image/*"
-                            multiple
-                            onChange={(e) => handleImageChange(e)}
-                            style={{ marginTop: '16px' }}
-                        /><br />
+                        <TextField
+                            label="Add Gallery Image by URL"
+                            name="gallery_images_url"
+                            value={mediaUrlInput.gallery_images}
+                            onChange={(e) => setMediaUrlInput(prev => ({ ...prev, gallery_images: e.target.value }))}
+                            fullWidth
+                            margin="normal"
+                            placeholder="https://..."
+                        />
+                        <Button variant="outlined" color="primary" onClick={() => handleAddMediaUrl('gallery_images')}>
+                            Add Image URL
+                        </Button>
 
                         {/* Display Video */}
                         <Grid container spacing={2} mt={2}>
@@ -698,7 +695,7 @@ gallery_images: Array.isArray(item.gallery_images)
                                         className="group"
                                     >
                                         <video
-                                            src={fileData.filePath.startsWith('blob') ? fileData.filePath : `${process.env.REACT_APP_API_URL}/${fileData.filePath}`}
+                                            src={resolveMediaPath(fileData.filePath)}
                                             alt="Video"
                                             style={{
                                                 position: 'absolute',
@@ -710,21 +707,6 @@ gallery_images: Array.isArray(item.gallery_images)
                                                 borderRadius: 'inherit',
                                             }}
                                             controls
-                                        />
-                                        <input
-                                            type="file"
-                                            name="video"
-                                            accept="video/*"
-                                            onChange={(e) => handleImageChange(e, index, fileData.id)}
-                                            style={{
-                                                position: 'absolute',
-                                                top: 0,
-                                                left: 0,
-                                                width: '100%',
-                                                height: '100%',
-                                                opacity: 0,
-                                                cursor: 'pointer'
-                                            }}
                                         />
                                         <Button
                                             variant="contained"
@@ -745,14 +727,18 @@ gallery_images: Array.isArray(item.gallery_images)
                         </Grid>
 
 
-                        <label>Video: </label>
-                        <input
-                            type="file"
-                            name="video"
-                            accept="video/*"
-                            onChange={(e) => handleImageChange(e)}
-                            style={{ marginTop: '16px' }}
+                        <TextField
+                            label="Add Video by URL"
+                            name="video_url"
+                            value={mediaUrlInput.video}
+                            onChange={(e) => setMediaUrlInput(prev => ({ ...prev, video: e.target.value }))}
+                            fullWidth
+                            margin="normal"
+                            placeholder="https://..."
                         />
+                        <Button variant="outlined" color="primary" onClick={() => handleAddMediaUrl('video')}>
+                            Add Video URL
+                        </Button>
 
                         <Box sx={{ mt: 2 }}>
                             <Button type="submit" variant="contained" color="primary">

@@ -4,6 +4,7 @@ import { get } from '../../service/apiservice';
 import { Allapi } from '../../constant/constantApi';
 import { useTranslation } from 'react-i18next';
 import Modal from 'react-modal';
+import { getMediaUrl } from '../../common/cloudinary';
 
 Modal.setAppElement('#root'); // For accessibility
 
@@ -175,14 +176,14 @@ const Publish = () => {
               <div className="flex space-x-4">
                 <button 
                   className="bg-orange-500 text-white px-4 py-2 rounded-md"
-                  onClick={() => handleViewMore(selectedBook.file.startsWith('http') ? selectedBook.file : `${process.env.REACT_APP_API_URL}/public/${selectedBook.file}`)}
+                  onClick={() => handleViewMore(getMediaUrl(selectedBook.file))}
                 >
                   View More
                 </button>
 
                 <button 
                   className="bg-blue-500 text-white px-4 py-2 rounded-md"
-                  onClick={() => handleDownload(`${process.env.REACT_APP_API_URL}/public/${selectedBook.file}`)}
+                  onClick={() => handleDownload(getMediaUrl(selectedBook.file))}
                 >
                   Download
                 </button>

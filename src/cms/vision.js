@@ -23,6 +23,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
+import { uploadToCloudinary, getMediaUrl } from '../common/cloudinary';
 
 const Vision = () => {
     const [data, setData] = useState([]);
@@ -33,6 +34,7 @@ const Vision = () => {
         description_ta: '',
         isDisabled: false,
         image: null,
+        imageUrl: '',
         imageTitle_en: '',
         imageTitle_ta: ''
     });
@@ -74,6 +76,7 @@ const Vision = () => {
             description_ta: item.description_ta,
             isDisabled: item.isDisabled,
             image: item.image || null,
+            imageUrl: item.image && typeof item.image === 'string' && item.image.startsWith('http') ? item.image : '',
             imageTitle_en: item.imageTitle_en || '',
             imageTitle_ta: item.imageTitle_ta || ''
         });
@@ -146,23 +149,28 @@ const Vision = () => {
 
     const handleFormSubmit = async (e) => {
         e.preventDefault();
-        const formData = new FormData();
-        formData.append('title_en', form.title_en);
-        formData.append('title_ta', form.title_ta);
-        formData.append('description_en', form.description_en);
-        formData.append('description_ta', form.description_ta);
-        formData.append('isDisabled', form.isDisabled);
-        formData.append('imageTitle_en', form.imageTitle_en);
-        formData.append('imageTitle_ta', form.imageTitle_ta);
-        if (form.image instanceof File) {
-            formData.append('image', form.image);
-        }
-
         try {
+            let imageUrl = form.image;
+
+            if (form.image instanceof File) {
+                imageUrl = await uploadToCloudinary(form.image, 'image', 'world-tamil-siragam/vision');
+            } else if (form.imageUrl && form.imageUrl.trim()) {
+                imageUrl = form.imageUrl.trim();
+            }
+
+            const requestData = {
+                title_en: form.title_en,
+                title_ta: form.title_ta,
+                description_en: form.description_en,
+                description_ta: form.description_ta,
+                isDisabled: form.isDisabled,
+                imageTitle_en: form.imageTitle_en,
+                imageTitle_ta: form.imageTitle_ta,
+                image: typeof imageUrl === 'string' ? imageUrl : null
+            };
+
             if (editId) {
-                const response = await axios.put(`${process.env.REACT_APP_API_URL}/api/vision/vision/${editId}`, formData, {
-                    headers: { 'Content-Type': 'multipart/form-data' }
-                });
+                const response = await axios.put(`${process.env.REACT_APP_API_URL}/api/vision/vision/${editId}`, requestData);
 
                 if (response.data.status === "success") {
                     fetchData();
@@ -174,9 +182,7 @@ const Vision = () => {
                     setMessageType('error');
                 }
             } else {
-                const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/vision/vision`, formData, {
-                    headers: { 'Content-Type': 'multipart/form-data' }
-                });
+                const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/vision/vision`, requestData);
 
                 if (response.data.status === "success") {
                     fetchData();
@@ -194,6 +200,7 @@ const Vision = () => {
                 description_ta: '',
                 isDisabled: false,
                 image: null,
+                imageUrl: '',
                 imageTitle_en: '',
                 imageTitle_ta: ''
             });
@@ -215,6 +222,7 @@ const Vision = () => {
             description_ta: '',
             isDisabled: false,
             image: null,
+            imageUrl: '',
             imageTitle_en: '',
             imageTitle_ta: ''
         });
@@ -326,16 +334,18 @@ const Vision = () => {
                                 {form.image instanceof File ? (
                                     <img src={URL.createObjectURL(form.image)} alt="Vision" style={{ width: '150px', height: 'auto' }} />
                                 ) : (
-                                    <img src={`${process.env.REACT_APP_API_URL}/public/${form.image}`} alt="Vision" style={{ width: '150px', height: 'auto' }} />
+                                    <img src={getMediaUrl(form.image)} alt="Vision" style={{ width: '150px', height: 'auto' }} />
                                 )}
                             </Box>
                         )}
-                        <input
-                            type="file"
-                            name="image"
-                            accept="image/*"
+                        <TextField
+                            label="Image URL (paste link)"
+                            name="imageUrl"
+                            value={form.imageUrl}
                             onChange={handleInputChange}
-                            style={{ marginTop: '16px' }}
+                            fullWidth
+                            margin="normal"
+                            placeholder="https://..."
                         />
                         <Box sx={{ mt: 2 }}>
                             <Button type="submit" variant="contained" color="primary">

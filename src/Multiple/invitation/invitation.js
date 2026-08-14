@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Allapi } from '../../constant/constantApi';
 import Header from '../../header/header';
 import { Button } from '@mui/material';
+import { getMediaUrl } from '../../common/cloudinary';
 
 const Invitation = () => {
   const { t, i18n } = useTranslation();
@@ -83,12 +84,7 @@ const Invitation = () => {
                       //   '_blank',
                       //   'noopener,noreferrer'
                       // );
-                      const fileUrl = items.file?.startsWith('http')
-  ? items.file
-  : `${process.env.REACT_APP_API_URL}/public/${items.file.replace(/^uploads\//, 'public/')}`;
-
-window.open(fileUrl, '_blank', 'noopener,noreferrer');
-
+                      window.open(getMediaUrl(items.file), '_blank', 'noopener,noreferrer');
                     }}
                     sx={{
                       backgroundColor: '#172554',
@@ -106,13 +102,20 @@ window.open(fileUrl, '_blank', 'noopener,noreferrer');
               )}
             </div>
 
-            {/* Right Column - Image */}
+            {/* Right Column - Image / Video */}
             <div className="w-full md:w-1/2 flex justify-center items-center h-full flex-grow">
               {items.image && isImage(items.image) && (
                 <img
-                  src={items.image.startsWith('http') ? items.image : `${process.env.REACT_APP_API_URL}/public/${items.image}`}
+                  src={getMediaUrl(items.image)}
                   alt="Invitation"
                   className="w-[95%] sm:w-[85%] md:w-[90%] lg:w-[85%] xl:w-[80%] h-full shadow-lg rounded-lg object-cover"
+                />
+              )}
+              {!items.image && items.video && (
+                <video
+                  src={getMediaUrl(items.video)}
+                  controls
+                  className="w-[95%] sm:w-[85%] md:w-[90%] lg:w-[85%] xl:w-[80%] h-full shadow-lg rounded-lg"
                 />
               )}
             </div>

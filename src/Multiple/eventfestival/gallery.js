@@ -177,6 +177,14 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import { Carousel } from "react-responsive-carousel";
 import "react-responsive-carousel/lib/styles/carousel.min.css";
+import { getMediaUrl } from "../../common/cloudinary";
+
+const resolveImageUrl = (image) => {
+  if (typeof image !== 'string' && image?.filePath) {
+    return image.filePath.startsWith('http') ? image.filePath : getMediaUrl(image.filePath);
+  }
+  return image?.startsWith?.('http') ? image : getMediaUrl(image);
+};
 
 const Gallery = () => {
   const { t } = useTranslation();
@@ -244,11 +252,7 @@ const Gallery = () => {
                   onClick={() => openModal(index)}
                 >
                   <img
-                    src={
-                      image.startsWith("blob")
-                        ? image
-                        : `${process.env.REACT_APP_API_URL}/public/${image}`
-                    }
+                    src={resolveImageUrl(image)}
                     alt={`Gallery Item ${index + 1}`}
                     className="absolute top-0 left-0 w-full h-full rounded-lg object-cover"
                   />
@@ -274,11 +278,7 @@ const Gallery = () => {
                   className="w-full h-0 pb-[71.42%] relative overflow-hidden rounded-2xl"
                 >
                   <img
-                    src={
-                      image.startsWith("blob")
-                        ? image
-                        : `${process.env.REACT_APP_API_URL}/public/${image}`
-                    }
+                    src={resolveImageUrl(image)}
                     alt={`Gallery Item ${index + 1}`}
                     className="absolute top-0 left-0 w-full h-full rounded-lg object-cover"
                   />
@@ -307,11 +307,7 @@ const Gallery = () => {
           <div className="relative w-full h-full flex items-center justify-center">
             <div className="relative">
               <img
-                src={
-                  displayedItems[currentImageIndex]?.startsWith("blob")
-                    ? displayedItems[currentImageIndex]
-                    : `${process.env.REACT_APP_API_URL}/public/${displayedItems[currentImageIndex]}`
-                }
+                src={resolveImageUrl(displayedItems[currentImageIndex])}
                 alt={`Gallery Item ${currentImageIndex + 1}`}
                 className="lg:h-[600px] lg:w-full rounded-lg object-cover"
               />

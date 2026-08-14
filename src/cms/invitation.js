@@ -24,24 +24,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
-
-
-
-const uploadToCloudinary = async (file, resourceType = 'auto') => {
-    const cloudName = process.env.REACT_APP_CLOUDINARY_CLOUD_NAME;
-    const uploadPreset = process.env.REACT_APP_CLOUDINARY_UPLOAD_PRESET;
-
-    const cloudinaryUrl = `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`;
-
-    const data = new FormData();
-    data.append('file', file);
-    data.append('upload_preset', uploadPreset);
-    data.append('folder', 'world-tamil-siragam/invitations');
-
-    const response = await axios.post(cloudinaryUrl, data);
-
-    return response.data.secure_url;
-};
+import { uploadToCloudinary, getMediaUrl } from '../common/cloudinary';
 
 
 const Invitations = () => {
@@ -59,7 +42,11 @@ const Invitations = () => {
         sub_description_ta: '',
         isDisabled: false,
         image: null,
-        file: null
+        imageUrl: '',
+        video: null,
+        videoUrl: '',
+        file: null,
+        fileUrl: ''
     });
     const [editId, setEditId] = useState(null);
     const [isFormVisible, setIsFormVisible] = useState(false);
@@ -105,7 +92,11 @@ const Invitations = () => {
             sub_description_ta: item.sub_description_ta,
             isDisabled: item.isDisabled,
             image: item.image || null,
+            imageUrl: item.image && typeof item.image === 'string' && item.image.startsWith('http') ? item.image : '',
+            video: item.video || null,
+            videoUrl: item.video && typeof item.video === 'string' && item.video.startsWith('http') ? item.video : '',
             file: item.file || null,
+            fileUrl: item.file && typeof item.file === 'string' && item.file.startsWith('http') ? item.file : '',
         });
         setEditId(item.id);
         setIsFormVisible(true);
@@ -200,16 +191,28 @@ const Invitations = () => {
 
     try {
         let imageUrl = form.image;
+        let videoUrl = form.video;
         let fileUrl = form.file;
 
         // Upload new image to Cloudinary
         if (form.image instanceof File) {
-            imageUrl = await uploadToCloudinary(form.image, 'image');
+            imageUrl = await uploadToCloudinary(form.image, 'image', 'world-tamil-siragam/invitations');
+        } else if (form.imageUrl && form.imageUrl.trim()) {
+            imageUrl = form.imageUrl.trim();
+        }
+
+        // Upload new video to Cloudinary
+        if (form.video instanceof File) {
+            videoUrl = await uploadToCloudinary(form.video, 'video', 'world-tamil-siragam/invitations');
+        } else if (form.videoUrl && form.videoUrl.trim()) {
+            videoUrl = form.videoUrl.trim();
         }
 
         // Upload new PDF/document to Cloudinary
         if (form.file instanceof File) {
-            fileUrl = await uploadToCloudinary(form.file, 'raw');
+            fileUrl = await uploadToCloudinary(form.file, 'raw', 'world-tamil-siragam/invitations');
+        } else if (form.fileUrl && form.fileUrl.trim()) {
+            fileUrl = form.fileUrl.trim();
         }
 
         const requestData = {
@@ -235,6 +238,7 @@ const Invitations = () => {
 
             // Cloudinary URLs
             image: typeof imageUrl === 'string' ? imageUrl : null,
+            video: typeof videoUrl === 'string' ? videoUrl : null,
             file: typeof fileUrl === 'string' ? fileUrl : null
         };
 
@@ -293,7 +297,11 @@ const Invitations = () => {
             sub_description_ta: '',
             isDisabled: false,
             image: null,
-            file: null
+            imageUrl: '',
+            video: null,
+            videoUrl: '',
+            file: null,
+            fileUrl: ''
         });
 
         setIsFormVisible(false);
@@ -326,7 +334,11 @@ const Invitations = () => {
             sub_description_ta: '',
             isDisabled: false,
             image: null,
-            file: null
+            imageUrl: '',
+            video: null,
+            videoUrl: '',
+            file: null,
+            fileUrl: ''
         });
         setEditId(null);
         setIsFormVisible(true);
@@ -497,11 +509,7 @@ const Invitations = () => {
             />
         ) : (
             <img
-                src={
-                    form.image.startsWith('http')
-                        ? form.image
-                        : `${process.env.REACT_APP_API_URL}/public/${form.image}`
-                }
+                src={getMediaUrl(form.image)}
                 alt="Invitation"
                 style={{
                     width: '150px',
@@ -511,13 +519,43 @@ const Invitations = () => {
         )}
     </Box>
 )}
-                        <input
-                            type="file"
-                            name="image"
-                            accept="image/*"
+                        <TextField
+                            label="Image URL (paste link)"
+                            name="imageUrl"
+                            value={form.imageUrl}
                             onChange={handleInputChange}
-                            style={{ marginTop: '16px' }}
-                        /><br />
+                            fullWidth
+                            margin="normal"
+                            placeholder="https://..."
+                        />
+                        <br />
+                       {form.video && (
+    <Box mt={2}>
+        {form.video instanceof File ? (
+            <video
+                src={URL.createObjectURL(form.video)}
+                controls
+                style={{ width: '260px', height: 'auto' }}
+            />
+        ) : (
+            <video
+                src={getMediaUrl(form.video)}
+                controls
+                style={{ width: '260px', height: 'auto' }}
+            />
+        )}
+    </Box>
+)}
+                        <TextField
+                            label="Video URL (paste link)"
+                            name="videoUrl"
+                            value={form.videoUrl}
+                            onChange={handleInputChange}
+                            fullWidth
+                            margin="normal"
+                            placeholder="https://..."
+                        />
+                        <br />
                        {form.file && (
     <Box mt={2}>
         <span className="text-black font-semibold">
@@ -529,9 +567,7 @@ const Invitations = () => {
                 window.open(
                     form.file instanceof File
                         ? URL.createObjectURL(form.file)
-                        : form.file.startsWith('http')
-                            ? form.file
-                            : `${process.env.REACT_APP_API_URL}/public/${form.file}`,
+                        : getMediaUrl(form.file),
                     '_blank',
                     'noopener,noreferrer'
                 )
@@ -544,12 +580,14 @@ const Invitations = () => {
         </Button>
     </Box>
 )}
-                        <input
-                            type="file"
-                            name="file"
-                            accept=".pdf,.doc,.docx"
+                        <TextField
+                            label="PDF/Document URL (paste link)"
+                            name="fileUrl"
+                            value={form.fileUrl}
                             onChange={handleInputChange}
-                            style={{ marginTop: '16px' }}
+                            fullWidth
+                            margin="normal"
+                            placeholder="https://..."
                         />
 
                         <Box sx={{ mt: 2 }}>

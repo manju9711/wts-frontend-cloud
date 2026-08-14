@@ -5,6 +5,26 @@ import { useTranslation } from 'react-i18next';
 import { Allapi } from '../../constant/constantApi';
 import { get } from '../../service/apiservice';
 
+const resolveMediaUrl = (media) => {
+  const path = typeof media === 'string' ? media : media?.filePath;
+  if (!path) return '';
+  if (path.startsWith('http')) return path;
+  if (path.startsWith('public/')) return `${process.env.REACT_APP_API_URL}/${path}`;
+  if (path.startsWith('uploads/')) return `${process.env.REACT_APP_API_URL}/public/${path.replace(/^uploads\//, '')}`;
+  return `${process.env.REACT_APP_API_URL}/public/${path}`;
+};
+
+const getMediaType = (media) => {
+  if (media.fileType) {
+    if (media.fileType.startsWith('image/')) return 'image';
+    if (media.fileType.startsWith('video/')) return 'video';
+  }
+  const fileExtension = (media.filePath || media).split('.').pop().toLowerCase();
+  if (/\.(jpg|jpeg|png|gif|webp)$/i.test('.' + fileExtension)) return 'image';
+  if (/\.(mp4|webm|ogg|mov|wmv|avi)$/i.test('.' + fileExtension)) return 'video';
+  return 'video';
+};
+
 const Channels = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedMediaItem, setSelectedMediaItem] = useState(null);
@@ -28,8 +48,8 @@ const Channels = () => {
   const openModal = (mediaItem) => {
     setSelectedMediaItem({
       ...mediaItem,
-      type: mediaItem.fileType && mediaItem.fileType.startsWith('image/') ? 'image' : 'video', // media வகையை type என update செய்கிறது
-      src: `${process.env.REACT_APP_API_URL}/${mediaItem.filePath.replace(/\\/g, '/')}`
+      type: getMediaType(mediaItem),
+      src: resolveMediaUrl(mediaItem)
     });
     setIsModalOpen(true);
   };
@@ -88,17 +108,12 @@ const Channels = () => {
                
                 {item.gallery_images && item.gallery_images.length > 0 ? (
   item.gallery_images.map((media, idx) => {
-    // media_type மற்றும் file extension அடிப்படையில் media validation
-    const isImage = media.fileType && media.fileType.startsWith('image/');
-    const isVideo = media.fileType && media.fileType.startsWith('video/');
-    const fileExtension = media.filePath ? media.filePath.split('.').pop().toLowerCase() : "";
-    const isImageByExtension = /\.(jpg|jpeg|png|gif)$/i.test(fileExtension);
-    const isVideoByExtension = /\.(mp4|webm|ogg)$/i.test(fileExtension);
+    const mediaType = getMediaType(media);
 
-    return isImage || isImageByExtension ? (
+    return mediaType === 'image' ? (
       <img
         key={idx}
-        src={`${process.env.REACT_APP_API_URL}/${media.filePath.replace(/\\/g, '/')}`}
+        src={resolveMediaUrl(media)}
         alt={`Media ${idx + 1}`}
         className="h-40 w-40 object-cover mx-2 scrollimg"
         onClick={() => openModal(media)}
@@ -107,10 +122,10 @@ const Channels = () => {
           e.target.src = '/path/to/placeholder-image.jpg';
         }}
       />
-    ) : isVideo || isVideoByExtension ? (
+    ) : (
       <video
         key={idx}
-        src={`${process.env.REACT_APP_API_URL}/${media.filePath.replace(/\\/g, '/')}`}
+        src={resolveMediaUrl(media)}
         className="h-40 w-40 object-cover mx-2 scrollimg"
         controls
         loop
@@ -121,7 +136,7 @@ const Channels = () => {
           e.target.src = '/path/to/placeholder-video.mp4';
         }}
       />
-    ) : null;
+    );
   })
 ) : (
   <p>Media not available</p>

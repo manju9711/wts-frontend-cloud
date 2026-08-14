@@ -31,6 +31,7 @@ import { TeamTypeEnum } from '../constant/enum';
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import ClassicEditor from '@ckeditor/ckeditor5-build-classic';
 import DOMPurify from 'dompurify';
+import { uploadToCloudinary, getMediaUrl } from '../common/cloudinary';
 
 const Structure = () => {
     const [data, setData] = useState([]);
@@ -42,6 +43,7 @@ const Structure = () => {
         contactNo_en: '',
         contactNo_ta: '',
         image: null,
+        imageUrl: '',
         team_type: '',
         isDisabled: false
     });
@@ -84,6 +86,7 @@ const Structure = () => {
             contactNo_en: item.contactNo_en,
             contactNo_ta: item.contactNo_ta,
             image: item.image || null,
+            imageUrl: item.image && typeof item.image === 'string' && item.image.startsWith('http') ? item.image : '',
             team_type: item.team_type,
             isDisabled: item.isDisabled
         });
@@ -148,24 +151,29 @@ const Structure = () => {
 
     const handleFormSubmit = async (e) => {
         e.preventDefault();
-        const formData = new FormData();
-        formData.append('title_en', form.title_en);
-        formData.append('title_ta', form.title_ta);
-        formData.append('description_en', form.description_en);
-        formData.append('description_ta', form.description_ta);
-        formData.append('contactNo_en', form.contactNo_en);
-        formData.append('contactNo_ta', form.contactNo_ta);
-        if (form.image instanceof File) {  // Check if image is a file and append it
-            formData.append('image', form.image);
-        }
-        formData.append('team_type', form.team_type);
-        formData.append('isDisabled', form.isDisabled);
-
         try {
+            let imageUrl = form.image;
+
+            if (form.image instanceof File) {
+                imageUrl = await uploadToCloudinary(form.image, 'image', 'world-tamil-siragam/structure');
+            } else if (form.imageUrl && form.imageUrl.trim()) {
+                imageUrl = form.imageUrl.trim();
+            }
+
+            const requestData = {
+                title_en: form.title_en,
+                title_ta: form.title_ta,
+                description_en: form.description_en,
+                description_ta: form.description_ta,
+                contactNo_en: form.contactNo_en,
+                contactNo_ta: form.contactNo_ta,
+                image: typeof imageUrl === 'string' ? imageUrl : null,
+                team_type: form.team_type,
+                isDisabled: form.isDisabled
+            };
+
             if (editId) {
-                const response = await axios.put(`${process.env.REACT_APP_API_URL}/api/structure/structure/${editId}`, formData, {
-                    headers: { 'Content-Type': 'multipart/form-data' }
-                });
+                const response = await axios.put(`${process.env.REACT_APP_API_URL}/api/structure/structure/${editId}`, requestData);
 
                 if (response.data.status === "success") {
                     fetchData();
@@ -177,9 +185,7 @@ const Structure = () => {
                     setMessageType('error');
                 }
             } else {
-                const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/structure/structure`, formData, {
-                    headers: { 'Content-Type': 'multipart/form-data' }
-                });
+                const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/structure/structure`, requestData);
 
                 if (response.data.status === "success") {
                     fetchData();
@@ -198,6 +204,7 @@ const Structure = () => {
                 contactNo_en: '',
                 contactNo_ta: '',
                 image: null,
+                imageUrl: '',
                 team_type: '',
                 isDisabled: false
             });
@@ -220,6 +227,7 @@ const Structure = () => {
             contactNo_en: '',
             contactNo_ta: '',
             image: null,
+            imageUrl: '',
             team_type: '',
             isDisabled: false
         });
@@ -356,19 +364,21 @@ const Structure = () => {
                             <img
                                 src={form.image instanceof File
                                 ? URL.createObjectURL(form.image)
-                                : `${process.env.REACT_APP_API_URL}/public/${form.image}`
+                                : getMediaUrl(form.image)
                              }
                                 alt="Publish Image"
                                 style={{ width: '150px', height: 'auto' }}
                              />
                             </Box>
                         )}
-                        <input
-                            type="file"
-                            name="image"
-                            accept=".jpeg,.jpg,.png,.gif"
+                        <TextField
+                            label="Image URL (paste link)"
+                            name="imageUrl"
+                            value={form.imageUrl}
                             onChange={handleInputChange}
-                            style={{ marginTop: '16px' }}
+                            fullWidth
+                            margin="normal"
+                            placeholder="https://..."
                         />
                         <br/>
                         <Box display="flex" alignItems="center" mt={2}>
