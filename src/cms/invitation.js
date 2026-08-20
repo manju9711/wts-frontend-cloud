@@ -546,7 +546,7 @@ const Invitations = () => {
         )}
     </Box>
 )}
-                        <TextField
+                        {/* <TextField
                             label="Video URL (paste link)"
                             name="videoUrl"
                             value={form.videoUrl}
@@ -554,7 +554,7 @@ const Invitations = () => {
                             fullWidth
                             margin="normal"
                             placeholder="https://..."
-                        />
+                        /> */}
                         <br />
                        {form.file && (
     <Box mt={2}>

@@ -135,7 +135,7 @@ const Festival = () => {
 
 gallery_images: Array.isArray(item.gallery_images)
     ? item.gallery_images.map((file) => ({
-        id: typeof file === "string" ? file : file.id,
+        id: typeof file === "string" ? file : file.id,  
         filePath:
             typeof file === "string"
                 ? `public/${file}`
@@ -294,6 +294,7 @@ gallery_images: Array.isArray(item.gallery_images)
                 ? [...prevForm.gallery_images, newItem]
                 : [...prevForm.video, newItem]
         }));
+        setMediaUrlInput(prev => ({ ...prev, [name]: '' }));
     };
 
 
